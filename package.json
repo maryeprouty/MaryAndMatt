@@ -2,10 +2,9 @@
   "name": "matt-and-mary",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
   "scripts": {
     "start": "parcel ./*.html",
-    "build": "parcel --public-url '.' ./*.html",
+    "build": "parcel build --public-url '.' ./*.html",
     "deploy": "npm run build && gh-pages -d dist"
   },
   "keywords": [],

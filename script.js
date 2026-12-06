@@ -1,121 +1,78 @@
 const CYCLE_LOOP = [0, 1, 2, 1, 2, 0];
-let currentLoopIndex = 0;
-let frameId = 0;
-let animate = true;
 
 function init() {
-
-    // Initialize nav and sections
-    const sections = ['wedding', 'travel', 'faq'];
-
-    const navbuttons = document.querySelectorAll('.nav button');
-    for(let navbutton of navbuttons) {
-        
-        if (navbutton.textContent === 'Wedding') {
-            navbutton.setAttribute('aria-current', true);
-        } else {
-            navbutton.setAttribute('aria-current', false);
-        }
-
-        navbutton.addEventListener('click', function(e) {
-
-            navbutton.setAttribute('aria-current', true);
-
-            for (let button of navbuttons) {
-                if (button.textContent.trim() !== navbutton.textContent.trim()) {
-                    button.setAttribute('aria-current', false);
-                }
-            }
-
-            const sectionText = navbutton.textContent.toLowerCase();
-            const selectedSection = document.getElementById(`${sectionText}`);
-
-            const liveRegion = document.getElementById('live-region');
-            liveRegion.textContent = `Displaying ${sectionText} details`;
-
-            for (let section of sections) {
-                const sectionDiv = document.getElementById(section);
-                if (selectedSection !== sectionDiv) {
-                    sectionDiv.setAttribute('style', 'display:none');
-                } else {
-                    sectionDiv.setAttribute('style', 'display:block')
-                }
-            }
-
-        })
-    }
-
-    //Initialize canvas for Bijou to groom herself
     const canvas = document.getElementById("bijou");
     const ctx = canvas.getContext("2d");
+    const bijouButton = document.querySelector(".bijou-button");
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let currentLoopIndex = 0;
+    let animationTimeout;
+    let imageLoaded = false;
+    let animationRunning = false;
 
-    let x = window.matchMedia("(max-width: 440px)");
-    setCanvasSize(ctx, x);
-    x.addEventListener("change", function() {
-        setCanvasSize(ctx, x);
-    });
+    function setCanvasSize() {
+        const isSmallScreen = window.matchMedia("(max-width: 440px)").matches;
+        const size = isSmallScreen ? 280 : 400;
+        canvas.width = size;
+        canvas.height = size / 2;
+        canvas.style.width = `${size}px`;
+        canvas.style.height = `${size / 2}px`;
+    }
 
-    function setCanvasSize(ctx, x) {
-        if (x.matches) {
-            ctx.canvas.setAttribute('style', 'width: 280px; height: 140px');
-        } else {
-            ctx.canvas.setAttribute('style', "width: 400px; height: 200px");
+    function drawFrame() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.imageSmoothingEnabled = false;
+        const scale = canvas.height * 0.72 / 36;
+        const width = 32 * scale;
+        const height = 36 * scale;
+        ctx.drawImage(spriteSheet,
+            CYCLE_LOOP[currentLoopIndex] * 32, 0, 32, 36,
+            (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+        currentLoopIndex = (currentLoopIndex + 1) % CYCLE_LOOP.length;
+        if (animationRunning) {
+            animationTimeout = window.setTimeout(drawFrame, 200);
         }
     }
 
-    // ctx.canvas.setAttribute('style', "width: 400px; height: 200px");
+    function startAnimation() {
+        animationRunning = true;
+        bijouButton.textContent = "Pause Bijou";
+        if (imageLoaded) {
+            drawFrame();
+        }
+    }
 
+    function stopAnimation() {
+        animationRunning = false;
+        window.clearTimeout(animationTimeout);
+        bijouButton.textContent = "Start Bijou grooming";
+    }
 
     const spriteSheet = new Image();
-    spriteSheet.src = 'sprite-sheet-grooming.png'; 
-
-    // Start the animation when the sprite sheet is loaded
+    spriteSheet.src = "sprite-sheet-grooming.png";
     spriteSheet.onload = () => {
-        frameId = window.requestAnimationFrame(gameLoop)
+        imageLoaded = true;
+        if (animationRunning) {
+            drawFrame();
+        }
     };
 
-    const SCALE = 1;
-    const WIDTH = 32;
-    const HEIGHT = 36;
-    const SCALED_WIDTH = SCALE * WIDTH;
-    const SCALED_HEIGHT = SCALE * HEIGHT;
+    setCanvasSize();
+    window.matchMedia("(max-width: 440px)").addEventListener("change", setCanvasSize);
 
-    function drawFrame(frameX, frameY, canvasX, canvasY) {
-        ctx.drawImage(spriteSheet,
-                        frameX * WIDTH, frameY * HEIGHT, WIDTH, HEIGHT,
-                        canvasX, canvasY, SCALED_WIDTH, SCALED_HEIGHT);
+    if (reducedMotion.matches) {
+        stopAnimation();
+    } else {
+        startAnimation();
     }
 
-    function gameLoop() {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-        currentLoopIndex++;
-        if (currentLoopIndex >= CYCLE_LOOP.length) {
-            currentLoopIndex = 0;
-        }
-
-        drawFrame(CYCLE_LOOP[currentLoopIndex], 0, 35, 8);
-        setTimeout(() => {
-            if (animate) {
-                frameId = window.requestAnimationFrame(gameLoop);
-            }
-        }, 200);
-    }
-
-    // Allow user to pause Bijou
-    const bijouButton = document.querySelector('.bijou-button');
-    bijouButton.addEventListener('click', function() {
-        window.cancelAnimationFrame(frameId);
-        if (animate) {
-            animate = false;
-            bijouButton.textContent = 'Let Bijou groom';
+    bijouButton.addEventListener("click", () => {
+        if (animationRunning) {
+            stopAnimation();
         } else {
-            animate = true;
-            frameId = window.requestAnimationFrame(gameLoop);
-            bijouButton.textContent = 'Pause Bijou';
+            startAnimation();
         }
     });
-
 }
 
-
+init();
